@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Gate-Pass (Print Template) - Winchester Interconnect</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap');
+        
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f3f4f6;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .page-container {
+            width: 210mm;
+            height: 297mm;
+            padding: 8mm 12mm;
+            margin: 5mm auto;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* เส้นขีดล่างสำหรับเติมข้อความด้วยลายมือ */
+        .blank-line {
+            border-bottom: 1px solid #000000;
+            display: inline-block;
+        }
+
+        /* สไตล์ตารางสำหรับพิมพ์ */
+        .thin-table, .thin-table th, .thin-table td {
+            border: 1px solid #000000;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0mm;
+            }
+            html, body {
+                width: 210mm !important;
+                height: 297mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+                background-color: white !important;
+            }
+            .page-container {
+                margin: 0 !important;
+                padding: 6mm 10mm !important;
+                box-shadow: none !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                max-height: 297mm !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
+                page-break-inside: avoid !important;
+                page-break-after: avoid !important;
+                break-inside: avoid !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-gray-900 text-xs">
+
+    <div class="no-print fixed top-4 right-4 z-50 flex gap-2">
+        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-5 rounded-lg shadow-xl flex items-center gap-2 transition-all text-sm cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clip-rule="evenodd" />
+            </svg>
+            สั่งพิมพ์เอกสาร (Print Form A4)
+        </button>
+    </div>
+
+    <div class="page-container flex flex-col justify-between">
+        
+        <!-- TOP GATE-PASS (PART 1) -->
+        <div class="gate-pass-item flex-1 flex flex-col justify-between pb-1">
+            <div>
+                <!-- Header Section -->
+                <div class="flex justify-between items-start mb-1.5">
+                    <div class="w-1/2 flex items-center">
+                         <div class="flex flex-col">
+                            <div class="flex items-center gap-1.5">
+                                <svg class="w-5 h-5 text-gray-900" viewBox="0 0 24 24" fill="currentColor">
+                                   <circle cx="12" cy="12" r="10" />
+                                   <circle cx="8" cy="12" r="2" fill="white"/>
+                                   <circle cx="12" cy="8" r="2" fill="white"/>
+                                   <circle cx="16" cy="12" r="2" fill="white"/>
+                                </svg>
+                                <h1 class="text-lg font-bold tracking-tight" style="font-family: 'Arial Black', sans-serif;">Winchester</h1>
+                            </div>
+                            <h2 class="text-sm ml-6 -mt-1 text-gray-700 font-semibold" style="font-family: 'Arial', sans-serif;">Interconnect<span class="text-[8px] align-top">TM</span></h2>
+                            <p class="text-[9px] italic text-gray-600 ml-6">Energize Innovation.</p>
+                         </div>
+                    </div>
+
+                    <div class="w-1/2 text-[9px] leading-tight text-right">
+                        <p class="font-bold text-[11px]">บริษัท วินเชสเตอร์ อินเตอร์คอนเน็ค (ประเทศไทย) จำกัด</p>
+                        <p class="font-bold mb-0.5">WINCHESTER INTERCONNECT (THAILAND) CO., LTD</p>
+                        <p>56/5 หมู่ที่ 20 ตำบลคลองหนึ่ง อำเภอคลองหลวง จังหวัดปทุมธานี 12120</p>
+                        <p>56/5 Moo.20, Khlong Nueng, Khlong Luang, Pathum Thani, 12120 Thailand</p>
+                        <p>Tel : (+66) 2 147 3249 &nbsp;|&nbsp; Tax ID : 0125565024870</p>
+                    </div>
+                </div>
+
+                <div class="text-center mb-2">
+                    <h2 class="text-sm font-bold mb-1 tracking-wider">EMPLOYEE GATE-PASS</h2>
+                    <div class="flex justify-between items-end text-[10px]">
+                        <div class="w-1/3"></div>
+                        <div class="w-1/3 text-center font-medium">Ref. HR3003-3 Rev. A</div>
+                        <div class="w-1/3 text-right">
+                            <span class="font-semibold">Date :</span>
+                            <span class="blank-line w-28 ml-1">&nbsp;</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Section -->
+                <table class="w-full border-collapse thin-table mb-2.5 text-[11px]">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="py-1 px-1 w-8 text-center font-semibold">#</th>
+                            <th class="py-1 px-2 w-48 text-center font-semibold">Employee's Name</th>
+                            <th class="py-1 px-2 w-20 text-center font-semibold">Emp. #</th>
+                            <th class="py-1 px-2 w-20 text-center font-semibold">Time Out</th>
+                            <th class="py-1 px-2 w-20 text-center font-semibold">Time In</th>
+                            <th class="py-1 px-2 w-28 text-center font-semibold">Signatory</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="h-6"><td class="text-center font-medium">1</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">2</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">3</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">4</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">5</td><td></td><td></td><td></td><td></td><td></td></tr>
+                    </tbody>
+                </table>
+
+                <!-- Reason Section -->
+                <div class="mb-2.5 flex items-end">
+                    <span class="font-bold mr-2 whitespace-nowrap">REASON OF LEAVING:</span>
+                    <span class="blank-line flex-grow">&nbsp;</span>
+                </div>
+
+                <!-- Note Section -->
+                <div class="mb-3">
+                    <p class="text-[10px]"><span class="font-bold">NOTE:</span> Accident which may occurred during this period <span class="italic underline">will not</span> be responsibility of the Company.</p>
+                </div>
+
+                <!-- Signatures Section -->
+                <div class="flex justify-between mb-3">
+                    <div class="w-5/12 text-center">
+                        <p class="mb-6 font-semibold text-left text-[11px]">Acknowledgement:</p>
+                        <div class="blank-line w-full mb-1"></div>
+                        <p class="text-[9.5px]">Supervisor / Dept. Manager</p>
+                    </div>
+                    
+                    <div class="w-5/12 text-center">
+                        <p class="mb-6 font-semibold text-left text-[11px]">Approval:</p>
+                        <div class="blank-line w-full mb-1"></div>
+                        <p class="text-[9.5px]">HR Dept. / Dept. Manager</p>
+                    </div>
+                </div>
+
+                <!-- Security Box -->
+                <div class="border border-black">
+                    <div class="flex">
+                        <div class="w-1/4 border-r border-black flex items-center justify-center p-2 font-semibold italic text-[10px]">
+                            For Security Use:
+                        </div>
+                        <div class="w-3/8 flex-grow border-r border-black p-2 flex flex-col justify-between">
+                            <div class="flex justify-between text-[9px] mb-4">
+                                <span>Guard on Duty:</span>
+                                <span>Time Out Record:</span>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                            </div>
+                        </div>
+                        <div class="w-3/8 flex-grow p-2 flex flex-col justify-between">
+                            <div class="flex justify-between text-[9px] mb-4">
+                                <span>Guard on Duty:</span>
+                                <span>Time In Record:</span>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CUTTING LINE DIVIDER -->
+        <div class="relative my-2 text-center border-t-2 border-dashed border-gray-400">
+            <span class="absolute left-1/2 -top-2.5 -translate-x-1/2 bg-white px-3 text-[9px] text-gray-500 flex items-center gap-1 font-medium">
+                ✂ ------------------------------------- Cut Here / รอยตัด ------------------------------------- ✂
+            </span>
+        </div>
+
+        <!-- BOTTOM GATE-PASS (PART 2) -->
+        <div class="gate-pass-item flex-1 flex flex-col justify-between pt-1">
+            <div>
+                <!-- Header Section -->
+                <div class="flex justify-between items-start mb-1.5">
+                    <div class="w-1/2 flex items-center">
+                         <div class="flex flex-col">
+                            <div class="flex items-center gap-1.5">
+                                <svg class="w-5 h-5 text-gray-900" viewBox="0 0 24 24" fill="currentColor">
+                                   <circle cx="12" cy="12" r="10" />
+                                   <circle cx="8" cy="12" r="2" fill="white"/>
+                                   <circle cx="12" cy="8" r="2" fill="white"/>
+                                   <circle cx="16" cy="12" r="2" fill="white"/>
+                                </svg>
+                                <h1 class="text-lg font-bold tracking-tight" style="font-family: 'Arial Black', sans-serif;">Winchester</h1>
+                            </div>
+                            <h2 class="text-sm ml-6 -mt-1 text-gray-700 font-semibold" style="font-family: 'Arial', sans-serif;">Interconnect<span class="text-[8px] align-top">TM</span></h2>
+                            <p class="text-[9px] italic text-gray-600 ml-6">Energize Innovation.</p>
+                         </div>
+                    </div>
+
+                    <div class="w-1/2 text-[9px] leading-tight text-right">
+                        <p class="font-bold text-[11px]">บริษัท วินเชสเตอร์ อินเตอร์คอนเน็ค (ประเทศไทย) จำกัด</p>
+                        <p class="font-bold mb-0.5">WINCHESTER INTERCONNECT (THAILAND) CO., LTD</p>
+                        <p>56/5 หมู่ที่ 20 ตำบลคลองหนึ่ง อำเภอคลองหลวง จังหวัดปทุมธานี 12120</p>
+                        <p>56/5 Moo.20, Khlong Nueng, Khlong Luang, Pathum Thani, 12120 Thailand</p>
+                        <p>Tel : (+66) 2 147 3249 &nbsp;|&nbsp; Tax ID : 0125565024870</p>
+                    </div>
+                </div>
+
+                <div class="text-center mb-2">
+                    <h2 class="text-sm font-bold mb-1 tracking-wider">EMPLOYEE GATE-PASS</h2>
+                    <div class="flex justify-between items-end text-[10px]">
+                        <div class="w-1/3"></div>
+                        <div class="w-1/3 text-center font-medium">Ref. HR3003-3 Rev. A</div>
+                        <div class="w-1/3 text-right">
+                            <span class="font-semibold">Date :</span>
+                            <span class="blank-line w-28 ml-1">&nbsp;</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Section -->
+                <table class="w-full border-collapse thin-table mb-2.5 text-[11px]">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="py-1 px-1 w-8 text-center font-semibold">#</th>
+                            <th class="py-1 px-2 w-48 text-center font-semibold">Employee's Name</th>
+                            <th class="py-1 px-2 w-20 text-center font-semibold">Emp. #</th>
+                            <th class="py-1 px-2 w-20 text-center font-semibold">Time Out</th>
+                            <th class="py-1 px-2 w-20 text-center font-semibold">Time In</th>
+                            <th class="py-1 px-2 w-28 text-center font-semibold">Signatory</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="h-6"><td class="text-center font-medium">1</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">2</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">3</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">4</td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="h-6"><td class="text-center font-medium">5</td><td></td><td></td><td></td><td></td><td></td></tr>
+                    </tbody>
+                </table>
+
+                <!-- Reason Section -->
+                <div class="mb-2.5 flex items-end">
+                    <span class="font-bold mr-2 whitespace-nowrap">REASON OF LEAVING:</span>
+                    <span class="blank-line flex-grow">&nbsp;</span>
+                </div>
+
+                <!-- Note Section -->
+                <div class="mb-3">
+                    <p class="text-[10px]"><span class="font-bold">NOTE:</span> Accident which may occurred during this period <span class="italic underline">will not</span> be responsibility of the Company.</p>
+                </div>
+
+                <!-- Signatures Section -->
+                <div class="flex justify-between mb-3">
+                    <div class="w-5/12 text-center">
+                        <p class="mb-6 font-semibold text-left text-[11px]">Acknowledgement:</p>
+                        <div class="blank-line w-full mb-1"></div>
+                        <p class="text-[9.5px]">Supervisor / Dept. Manager</p>
+                    </div>
+                    
+                    <div class="w-5/12 text-center">
+                        <p class="mb-6 font-semibold text-left text-[11px]">Approval:</p>
+                        <div class="blank-line w-full mb-1"></div>
+                        <p class="text-[9.5px]">HR Dept. / Dept. Manager</p>
+                    </div>
+                </div>
+
+                <!-- Security Box -->
+                <div class="border border-black">
+                    <div class="flex">
+                        <div class="w-1/4 border-r border-black flex items-center justify-center p-2 font-semibold italic text-[10px]">
+                            For Security Use:
+                        </div>
+                        <div class="w-3/8 flex-grow border-r border-black p-2 flex flex-col justify-between">
+                            <div class="flex justify-between text-[9px] mb-4">
+                                <span>Guard on Duty:</span>
+                                <span>Time Out Record:</span>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                            </div>
+                        </div>
+                        <div class="w-3/8 flex-grow p-2 flex flex-col justify-between">
+                            <div class="flex justify-between text-[9px] mb-4">
+                                <span>Guard on Duty:</span>
+                                <span>Time In Record:</span>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                                <span class="blank-line w-1/2">&nbsp;</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>

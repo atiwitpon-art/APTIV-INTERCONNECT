@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แบบบันทึกการตรวจเช็คถังพักลม (Air Receiver Tank Inspection)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+        }
+        /* Custom styles for radio button appearance */
+        .radio-btn-input:checked + .radio-btn-label.normal {
+            border-color: #22c55e; /* green-500 */
+            background-color: #f0fdf4; /* green-50 */
+            color: #15803d; /* green-700 */
+        }
+        .radio-btn-input:checked + .radio-btn-label.normal .radio-indicator {
+            border-color: #22c55e;
+            background-color: #22c55e;
+        }
+        .radio-btn-input:checked + .radio-btn-label.abnormal {
+            border-color: #ef4444; /* red-500 */
+            background-color: #fef2f2; /* red-50 */
+            color: #b91c1c; /* red-700 */
+        }
+        .radio-btn-input:checked + .radio-btn-label.abnormal .radio-indicator {
+            border-color: #ef4444;
+            background-color: #ef4444;
+        }
+        .radio-btn-input:checked + .radio-btn-label .radio-indicator .inner-circle {
+            display: block;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100 py-8 px-4 sm:px-6 lg:px-8">
+
+    <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden relative">
+        
+        <div id="successMessage" class="hidden p-12 text-center">
+            <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-green-100 mb-6">
+                <svg class="w-12 h-12 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">บันทึกข้อมูลสำเร็จ!</h2>
+            <p class="text-gray-600">ข้อมูลการตรวจสอบของคุณถูกส่งเข้าระบบเรียบร้อยแล้ว</p>
+            <p class="text-sm text-gray-400 mt-4">กำลังกลับสู่หน้าแบบฟอร์มใน <span id="countdown">3</span> วินาที...</p>
+        </div>
+
+        <form id="inspectionForm" class="flex flex-col">
+            <!-- Header Section -->
+            <div class="bg-[#29508A] text-white p-6" id="formHeader">
+                <h1 class="text-xl sm:text-2xl font-bold text-center mb-6">
+                    แบบบันทึกการตรวจเช็คถังพักลม<br class="sm:hidden"/><span class="text-lg sm:text-2xl font-normal sm:font-bold"> (Air Receiver Tank Inspection)</span>
+                </h1>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm sm:text-base bg-white/10 p-4 rounded-lg">
+                    <div>
+                        <label for="equipmentId" class="block font-semibold text-blue-200 mb-1">รหัสอุปกรณ์:</label>
+                        <input type="text" id="equipmentId" name="equipmentId" class="w-full px-3 py-1.5 text-gray-800 rounded-md border-none focus:ring-2 focus:ring-blue-400 outline-none shadow-inner bg-white/95" placeholder="เช่น TK-001" required>
+                    </div>
+                    <div>
+                        <label for="location" class="block font-semibold text-blue-200 mb-1">สถานที่ติดตั้ง:</label>
+                        <input type="text" id="location" name="location" class="w-full px-3 py-1.5 text-gray-800 rounded-md border-none focus:ring-2 focus:ring-blue-400 outline-none shadow-inner bg-white/95" placeholder="เช่น Air Compressor Room 1" required>
+                    </div>
+                    <div>
+                        <label for="inspectionDateTime" class="block font-semibold text-blue-200 mb-1">วัน/เวลา ที่ตรวจสอบ:</label>
+                        <input type="datetime-local" id="inspectionDateTime" name="inspectionDateTime" class="w-full px-3 py-1.5 text-gray-800 rounded-md border-none focus:ring-2 focus:ring-blue-400 outline-none shadow-inner bg-white/95" required>
+                    </div>
+                    <div>
+                        <label for="maxPressure" class="block font-semibold text-blue-200 mb-1">ความดันใช้งานสูงสุด (Max Working Pressure):</label>
+                        <div class="relative">
+                            <input type="number" step="0.1" min="0" id="maxPressure" name="maxPressure" class="w-full px-3 py-1.5 text-gray-800 rounded-md border-none focus:ring-2 focus:ring-blue-400 outline-none shadow-inner bg-white/95 pr-10" placeholder="เช่น 10" required>
+                            <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 pointer-events-none text-sm font-medium">Bar</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6" id="formBody">
+                
+                <!-- Error Message Container -->
+                <div id="errorContainer" class="hidden mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded shadow-sm">
+                    <div class="flex items-center mb-2">
+                        <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                        </svg>
+                        <span class="font-bold">พบข้อผิดพลาด:</span>
+                    </div>
+                    <ul id="errorList" class="list-disc list-inside text-sm"></ul>
+                </div>
+
+                <!-- Inspector Info -->
+                <div class="mb-8 space-y-4">
+                    <h2 class="text-lg font-bold text-gray-800 border-b pb-2">ข้อมูลผู้ตรวจสอบ</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="inspectorName" class="block text-sm font-medium text-gray-700 mb-1">ชื่อผู้ตรวจสอบ <span class="text-red-500">*</span></label>
+                            <input type="text" id="inspectorName" name="inspectorName" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" placeholder="กรอกชื่อ-นามสกุล">
+                        </div>
+                        <div>
+                            <label for="supervisorName" class="block text-sm font-medium text-gray-700 mb-1">ชื่อหัวหน้างาน (ไม่บังคับ)</label>
+                            <input type="text" id="supervisorName" name="supervisorName" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" placeholder="กรอกชื่อหัวหน้างาน">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h2 class="text-lg font-bold text-gray-800 border-b pb-2 mb-4">รายการตรวจสอบความปลอดภัย</h2>
+                    
+                    <!-- Item 1 -->
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <label class="block text-gray-800 font-semibold mb-2">1. ถ่ายน้ำทิ้ง (Drain Water)</label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <label class="flex-1 relative">
+                                <input type="radio" name="drainWater" value="normal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label normal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(ดำเนินการแล้ว)</span>
+                                </div>
+                            </label>
+                            <label class="flex-1 relative">
+                                <input type="radio" name="drainWater" value="abnormal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label abnormal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ผิดปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(พบปัญหา / ไม่ได้ดำเนินการ)</span>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-500 sm:hidden flex justify-between">
+                            <span class="w-1/2 pr-1">ดำเนินการแล้ว</span>
+                            <span class="w-1/2 pl-1 text-right">พบปัญหา / ไม่ได้ดำเนินการ</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <label class="block text-gray-800 font-semibold mb-2">2. เกจวัดความดัน (Pressure Gauge)</label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <label class="flex-1 relative">
+                                <input type="radio" name="pressureGauge" value="normal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label normal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(อ่านค่าได้ชัดเจน)</span>
+                                </div>
+                            </label>
+                            <label class="flex-1 relative">
+                                <input type="radio" name="pressureGauge" value="abnormal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label abnormal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ผิดปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(ชำรุด / หน้าปัดแตก)</span>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-500 sm:hidden flex justify-between">
+                            <span class="w-1/2 pr-1">อ่านค่าได้ชัดเจน</span>
+                            <span class="w-1/2 pl-1 text-right">ชำรุด / หน้าปัดแตก</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <label class="block text-gray-800 font-semibold mb-2">3. วาล์วนิรภัย (Safety Valve)</label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <label class="flex-1 relative">
+                                <input type="radio" name="safetyValve" value="normal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label normal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(ไม่มีการรั่วซึม)</span>
+                                </div>
+                            </label>
+                            <label class="flex-1 relative">
+                                <input type="radio" name="safetyValve" value="abnormal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label abnormal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ผิดปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(ชำรุด / มีรอยรั่ว)</span>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-500 sm:hidden flex justify-between">
+                            <span class="w-1/2 pr-1">ไม่มีการรั่วซึม</span>
+                            <span class="w-1/2 pl-1 text-right">ชำรุด / มีรอยรั่ว</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <label class="block text-gray-800 font-semibold mb-2">4. สภาพตัวถัง / ไม่มีสนิม (Tank Body / No Rust)</label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <label class="flex-1 relative">
+                                <input type="radio" name="tankBody" value="normal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label normal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(สภาพดี / ไม่มีสนิมรุนแรง)</span>
+                                </div>
+                            </label>
+                            <label class="flex-1 relative">
+                                <input type="radio" name="tankBody" value="abnormal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label abnormal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ผิดปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(พบสนิม / การกัดกร่อน)</span>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-500 sm:hidden flex justify-between">
+                            <span class="w-1/2 pr-1">สภาพดี / ไม่มีสนิมรุนแรง</span>
+                            <span class="w-1/2 pl-1 text-right">พบสนิม / การกัดกร่อน</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <label class="block text-gray-800 font-semibold mb-2">5. ไม่มีรอยรั่วซึม (No Air Leaks)</label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <label class="flex-1 relative">
+                                <input type="radio" name="noAirLeaks" value="normal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label normal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(ไม่มีรอยรั่ว)</span>
+                                </div>
+                            </label>
+                            <label class="flex-1 relative">
+                                <input type="radio" name="noAirLeaks" value="abnormal" class="peer sr-only radio-btn-input">
+                                <div class="radio-btn-label abnormal flex items-center justify-center gap-2 py-3 px-4 rounded-md border-2 border-gray-300 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer transition-all">
+                                    <div class="radio-indicator w-4 h-4 rounded-full border-2 border-gray-400 flex items-center justify-center">
+                                        <div class="inner-circle hidden w-2 h-2 bg-white rounded-full"></div>
+                                    </div>
+                                    <span class="font-medium">ผิดปกติ</span>
+                                    <span class="text-xs opacity-75 hidden sm:inline">(พบการรั่วซึม)</span>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-500 sm:hidden flex justify-between">
+                            <span class="w-1/2 pr-1">ไม่มีรอยรั่ว</span>
+                            <span class="w-1/2 pl-1 text-right">พบการรั่วซึม</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-8 space-y-4">
+                    <h2 class="text-lg font-bold text-gray-800 border-b pb-2">ข้อมูลเพิ่มเติม</h2>
+                    
+                    <div>
+                        <label for="pressureBar" class="block text-sm font-medium text-gray-700 mb-1">
+                            ค่าความดันที่อ่านได้ (Bar) <span id="pressureHint" class="text-xs font-normal text-gray-500 ml-2"></span>
+                        </label>
+                        <div class="relative">
+                            <input type="number" step="0.1" min="0" id="pressureBar" name="pressureBar" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 transition-colors" placeholder="ตัวอย่าง: 7.5">
+                            <p id="pressureWarning" class="text-red-500 text-xs mt-1 absolute -bottom-5 hidden">ค่าความดันเกินกำหนด</p>
+                        </div>
+                    </div>
+
+                    <div class="pt-4">
+                        <label for="remarks" class="block text-sm font-medium text-gray-700 mb-1">หมายเหตุ (Remarks)</label>
+                        <textarea id="remarks" name="remarks" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" placeholder="กรอกรายละเอียดเพิ่มเติม หรือระบุสิ่งผิดปกติที่พบ..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" id="submitBtn" class="w-full flex justify-center items-center bg-[#29508A] text-white font-bold py-3 px-4 rounded-md hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors shadow-md">
+                    <span>บันทึกข้อมูลการตรวจสอบ</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // 1. Set current datetime to input
+            const dateTimeInput = document.getElementById('inspectionDateTime');
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            dateTimeInput.value = `${year}-${month}-${day}T${hours}:${minutes}`;
+
+            // 2. Dynamic Pressure Validation Logic
+            const maxPressureInput = document.getElementById('maxPressure');
+            const pressureInput = document.getElementById('pressureBar');
+            const pressureWarning = document.getElementById('pressureWarning');
+            const pressureHint = document.getElementById('pressureHint');
+
+            const validatePressureUI = () => {
+                const currentVal = parseFloat(pressureInput.value);
+                const maxVal = parseFloat(maxPressureInput.value);
+                
+                if (!isNaN(maxVal)) {
+                    pressureHint.textContent = `(สูงสุดไม่เกิน ${maxVal} Bar)`;
+                } else {
+                    pressureHint.textContent = '';
+                }
+
+                if (!isNaN(currentVal) && !isNaN(maxVal) && currentVal > maxVal) {
+                    pressureInput.classList.remove('border-gray-300', 'focus:border-blue-500');
+                    pressureInput.classList.add('border-red-500', 'bg-red-50', 'focus:border-red-500');
+                    pressureWarning.textContent = `ค่าความดันเกินกำหนด (Max ${maxVal} Bar)`;
+                    pressureWarning.classList.remove('hidden');
+                } else {
+                    pressureInput.classList.add('border-gray-300', 'focus:border-blue-500');
+                    pressureInput.classList.remove('border-red-500', 'bg-red-50', 'focus:border-red-500');
+                    pressureWarning.classList.add('hidden');
+                }
+            };
+
+            pressureInput.addEventListener('input', validatePressureUI);
+            maxPressureInput.addEventListener('input', validatePressureUI);
+
+            // 3. Form Submission Logic
+            const form = document.getElementById('inspectionForm');
+            const submitBtn = document.getElementById('submitBtn');
+            const successMessage = document.getElementById('successMessage');
+            const errorContainer = document.getElementById('errorContainer');
+            const errorList = document.getElementById('errorList');
+            const countdownEl = document.getElementById('countdown');
+            
+            // URL ของ Google Apps Script Web App
+            const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMctwZkLb58uk5tL33b3GE9WYHzOrk0OeZU_dy5lhPubQwu6vKVtki7cQdcAEMkh6X/exec';
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                // Clear previous errors
+                errorList.innerHTML = '';
+                errorContainer.classList.add('hidden');
+                let errors = [];
+
+                // Validations
+                const equipmentId = document.getElementById('equipmentId').value.trim();
+                const location = document.getElementById('location').value.trim();
+                const inspectionDateTime = document.getElementById('inspectionDateTime').value;
+                const maxPressureVal = parseFloat(maxPressureInput.value);
+                
+                const inspectorName = document.getElementById('inspectorName').value.trim();
+                const pressureValue = pressureInput.value;
+
+                if (!equipmentId) errors.push('กรุณากรอกรหัสอุปกรณ์');
+                if (!location) errors.push('กรุณากรอกสถานที่ติดตั้ง');
+                if (!inspectionDateTime) errors.push('กรุณาระบุวัน/เวลา ที่ตรวจสอบ');
+                if (isNaN(maxPressureVal) || maxPressureVal <= 0) errors.push('กรุณาระบุความดันใช้งานสูงสุดให้ถูกต้อง');
+                if (!inspectorName) errors.push('กรุณากรอกชื่อผู้ตรวจสอบ');
+
+                // Check if all radio buttons are selected
+                const requiredRadios = ['drainWater', 'pressureGauge', 'safetyValve', 'tankBody', 'noAirLeaks'];
+                const labels = [
+                    'ถ่ายน้ำทิ้ง (Drain Water)', 
+                    'เกจวัดความดัน (Pressure Gauge)', 
+                    'วาล์วนิรภัย (Safety Valve)', 
+                    'สภาพตัวถัง (Tank Body)', 
+                    'รอยรั่วซึม (No Air Leaks)'
+                ];
+                
+                requiredRadios.forEach((name, index) => {
+                    const checked = document.querySelector(`input[name="${name}"]:checked`);
+                    if (!checked) {
+                        errors.push(`กรุณาประเมินรายการ: ${labels[index]}`);
+                    }
+                });
+
+                if (pressureValue) {
+                    const pVal = parseFloat(pressureValue);
+                    if (isNaN(pVal) || pVal < 0) {
+                        errors.push('ค่าความดันต้องเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0');
+                    } else if (!isNaN(maxPressureVal) && pVal > maxPressureVal) {
+                        errors.push(`ค่าความดันเกินกำหนด (ไม่เกิน ${maxPressureVal} Bar)`);
+                    }
+                }
+
+                // Display Errors if any
+                if (errors.length > 0) {
+                    errors.forEach(err => {
+                        const li = document.createElement('li');
+                        li.textContent = err;
+                        errorList.appendChild(li);
+                    });
+                    errorContainer.classList.remove('hidden');
+                    // Scroll to top of form to see errors
+                    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    return; // Stop submission
+                }
+
+                // --- เตรียมส่งข้อมูลไปยัง Google Apps Script ---
+                const originalBtnText = submitBtn.innerHTML;
+                
+                // เปลี่ยนสถานะปุ่มเป็น Loading
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `
+                    <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    กำลังบันทึกข้อมูล...
+                `;
+                submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+
+                try {
+                    const formData = new FormData(form);
+                    
+                    // ส่ง Request ผ่าน Fetch API
+                    await fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    // เมื่อส่งสำเร็จ แสดงหน้าจอ Success
+                    form.classList.add('hidden');
+                    successMessage.classList.remove('hidden');
+                    
+                    // Reset custom styles on pressure input
+                    pressureInput.classList.add('border-gray-300', 'focus:border-blue-500');
+                    pressureInput.classList.remove('border-red-500', 'bg-red-50', 'focus:border-red-500');
+                    pressureWarning.classList.add('hidden');
+                    pressureHint.textContent = '';
+
+                    // Countdown and restore form
+                    let secondsLeft = 3;
+                    countdownEl.textContent = secondsLeft;
+                    
+                    const timer = setInterval(() => {
+                        secondsLeft--;
+                        countdownEl.textContent = secondsLeft;
+                        
+                        if (secondsLeft <= 0) {
+                            clearInterval(timer);
+                            successMessage.classList.add('hidden');
+                            form.classList.remove('hidden');
+                            
+                            // Reset form completely after animation
+                            form.reset();
+                            
+                            // Re-initialize default datetime
+                            const refreshNow = new Date();
+                            dateTimeInput.value = `${refreshNow.getFullYear()}-${String(refreshNow.getMonth() + 1).padStart(2, '0')}-${String(refreshNow.getDate()).padStart(2, '0')}T${String(refreshNow.getHours()).padStart(2, '0')}:${String(refreshNow.getMinutes()).padStart(2, '0')}`;
+                            
+                            // Scroll back to top smoothly
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                    }, 1000);
+
+                } catch (error) {
+                    console.error('Error submitting form:', error);
+                    // แสดง Error หากเชื่อมต่อหรือส่งข้อมูลไม่สำเร็จ
+                    const li = document.createElement('li');
+                    li.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อกับเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง';
+                    errorList.appendChild(li);
+                    errorContainer.classList.remove('hidden');
+                    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                } finally {
+                    // คืนค่าสถานะปุ่มกลับเป็นปกติ
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnText;
+                    submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

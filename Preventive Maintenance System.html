@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preventive Maintenance Dashboard</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', 'Kanit', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .led {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        @keyframes blink-red {
+            0%, 100% { background-color: #ef4444; box-shadow: 0 0 10px 3px rgba(239, 68, 68, 0.6), inset 0 0 4px rgba(255,255,255,0.6); opacity: 1; }
+            50% { background-color: #b91c1c; box-shadow: 0 0 4px 1px rgba(239, 68, 68, 0.3); opacity: 0.8; }
+        }
+        .led-red { animation: blink-red 0.6s infinite; }
+
+        @keyframes blink-yellow {
+            0%, 100% { background-color: #f59e0b; box-shadow: 0 0 10px 3px rgba(245, 158, 11, 0.6), inset 0 0 4px rgba(255,255,255,0.6); opacity: 1; }
+            50% { background-color: #b45309; box-shadow: 0 0 4px 1px rgba(245, 158, 11, 0.3); opacity: 0.8; }
+        }
+        .led-yellow { animation: blink-yellow 1s infinite; }
+
+        .led-green {
+            background-color: #10b981;
+            box-shadow: 0 0 8px 2px rgba(16, 185, 129, 0.4), inset 0 0 4px rgba(255,255,255,0.5);
+        }
+
+        /* Scrollbar customization for horizontal scroll */
+        ::-webkit-scrollbar { width: 6px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .nav-active { background-color: rgba(37, 99, 235, 0.2); color: #60a5fa; border-color: rgba(59, 130, 246, 0.3); }
+        .nav-inactive { color: #94a3b8; border-color: transparent; }
+        .nav-inactive:hover { background-color: #1e293b; color: #e2e8f0; }
+
+        .month-cell { width: 40px; text-align: center; }
+        .pm-scheduled { background-color: #bbf7d0; }
+        
+        .modal-enter { opacity: 0; transform: scale(0.95); }
+        .modal-enter-active { opacity: 1; transform: scale(1); transition: opacity 200ms ease-out, transform 200ms ease-out; }
+        .modal-exit { opacity: 1; transform: scale(1); }
+        .modal-exit-active { opacity: 0; transform: scale(0.95); transition: opacity 150ms ease-in, transform 150ms ease-in; }
+        
+        /* ----------------------------------------- */
+        /* ISOMETRIC 3D FACTORY FLOOR STYLES         */
+        /* ----------------------------------------- */
+        .factory-wrapper {
+            background-color: #0b111a; /* Dark theme background */
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.05) 0%, transparent 60%),
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            perspective: 1500px; /* 3D Depth */
+            overflow: hidden;
+            position: relative;
+            cursor: grab;
+            
+            /* CSS Variables สำหรับควบคุมมุมมอง 360 องศา */
+            --map-pitch: 60deg;
+            --map-yaw: -45deg;
+        }
+        .factory-wrapper:active { cursor: grabbing; }
+
+        .pan-wrapper {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            transform-origin: center center;
+            /* เพิ่มความลื่นไหลตอนเลื่อน/ซูมแผนที่ */
+            transition: transform 0.05s ease-out; 
+            will-change: transform;
+        }
+
+        .iso-floor {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4000px;
+            height: 4000px;
+            margin-left: -2000px;
+            margin-top: -2000px;
+            /* อัปเดต: ให้แผ่นพื้นหมุนตามค่า Variable แบบ Real-time */
+            transform: rotateX(var(--map-pitch)) rotateZ(var(--map-yaw));
+            transform-style: preserve-3d;
+        }
+
+        .iso-pad {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            transition: transform 0.3s ease, filter 0.3s ease;
+        }
+
+        .iso-pad:hover {
+            transform: translateZ(15px);
+            filter: brightness(1.2);
+        }
+
+        /* The graphic on the floor */
+        .iso-base {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 2px solid;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.4);
+            box-shadow: inset 0 0 20px currentColor, 0 0 15px currentColor;
+            opacity: 0.8;
+        }
+
+        /* The 3D Object (Robot Arm) standing up */
+        .iso-object {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            /* อัปเดต: ให้วัตถุตั้งตรงหันหน้าสู้กล้องตลอด 360 องศา (Counter-Rotation) */
+            transform: rotateZ(calc(var(--map-yaw) * -1)) rotateX(-90deg) translateY(-15px);
+            transform-origin: bottom center;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            pointer-events: none;
+        }
+
+        /* Floating Label */
+        .iso-label {
+            position: absolute;
+            top: 50%; left: 50%;
+            /* อัปเดต: ให้ป้ายชื่อหันหน้าสู้กล้องเสมอ */
+            transform: translate(-50%, -50%) rotateZ(calc(var(--map-yaw) * -1)) rotateX(-90deg) translateY(-80px);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        
+        /* Category Floor Label */
+        .iso-cat-label {
+            position: absolute;
+            transform-style: preserve-3d;
+            color: rgba(255, 255, 255, 0.2);
+            font-weight: bold;
+            font-size: 40px;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            pointer-events: none;
+            white-space: nowrap;
+            /* แบนราบไปกับพื้น */
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+        }
+
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased h-screen flex overflow-hidden selection:bg-blue-200">
+
+    <aside class="w-64 bg-slate-900 text-white flex-shrink-0 hidden md:flex flex-col shadow-xl z-20 relative">
+        <div class="h-16 flex items-center px-6 border-b border-slate-800 bg-slate-950/50">
+            <svg class="w-7 h-7 text-blue-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            <h1 class="text-lg font-bold tracking-wider">PM SmartView</h1>
+        </div>
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+            <button onclick="switchView('dashboard')" id="nav-dashboard" class="w-full flex items-center px-4 py-3 rounded-xl transition-all border nav-active">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                Dashboard
+            </button>
+            <button onclick="switchView('machines')" id="nav-machines" class="w-full flex items-center px-4 py-3 rounded-xl transition-all border nav-inactive">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                Machines List
+            </button>
+            <button onclick="switchView('masterplan')" id="nav-masterplan" class="w-full flex items-center px-4 py-3 rounded-xl transition-all border nav-inactive">
+                <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                Master Plan 2026
+            </button>
+        </nav>
+        <div class="p-4 border-t border-slate-800 bg-slate-900">
+            <div class="flex items-center rounded-xl bg-slate-800 p-3">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-500 flex items-center justify-center text-white font-bold shadow-md">
+                    MT
+                </div>
+                <div class="ml-3 text-left">
+                    <p class="text-sm font-semibold text-white">Maintenance Team</p>
+                    <p class="text-xs text-emerald-400 flex items-center"><span class="w-2 h-2 rounded-full bg-emerald-400 mr-1.5"></span>GAS Connected</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-full overflow-hidden bg-slate-50/50">
+        
+        <header class="h-16 bg-white/80 backdrop-blur-md shadow-sm border-b border-slate-200 flex items-center justify-between px-6 flex-shrink-0 z-10">
+            <div class="flex items-center md:hidden">
+                <button class="text-slate-500 hover:text-slate-700 p-2 -ml-2 rounded-lg hover:bg-slate-100">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+            </div>
+            
+            <div class="flex items-center">
+                <h2 id="header-title" class="text-xl font-bold text-slate-800 tracking-tight">Overview Dashboard</h2>
+                <div class="hidden ml-4 md:flex items-center px-3 py-1 bg-green-50 text-green-700 text-xs font-semibold rounded-full border border-green-200">
+                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    Live Data
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">Today's Date</p>
+                    <p class="text-sm font-semibold text-slate-700" id="current-date">Loading...</p>
+                </div>
+                <button onclick="loadData()" class="relative p-2 text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-full transition-colors border border-slate-200" title="Refresh Data">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                </button>
+            </div>
+        </header>
+
+        <div id="loader" class="hidden flex justify-center py-10">
+            <svg class="animate-spin h-8 w-8 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+        </div>
+
+        <!-- ==================== VIEW 1: DASHBOARD (ISOMETRIC 3D) ==================== -->
+        <div id="view-dashboard" class="view-section flex-1 relative overflow-hidden bg-slate-900 flex flex-col">
+            
+            <!-- 3D Map Container -->
+            <div class="absolute inset-0 factory-wrapper z-0" id="map-container">
+                <!-- Pan & Zoom Wrapper -->
+                <div id="pan-wrapper" class="pan-wrapper">
+                    <div class="iso-floor" id="iso-floor">
+                        <!-- 3D Machines will be injected here via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Floating UI Overlays (Like the Reference Image) -->
+            <div class="absolute inset-0 pointer-events-none p-6 flex justify-between items-start z-10">
+                
+                <!-- Left Panel: Summary Stats -->
+                <div class="w-80 space-y-4">
+                    <div class="glass-panel rounded-2xl p-5 pointer-events-auto">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-gray-300 text-sm font-medium">Total Number of Devices</h3>
+                            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z"></path></svg>
+                        </div>
+                        <div class="flex items-end gap-2 mb-6 border-b border-gray-700/50 pb-4">
+                            <span class="text-5xl font-bold text-white" id="stat-total">0</span>
+                            <span class="text-gray-400 mb-1">Devices</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-gray-800/50 rounded-xl p-3 border border-gray-700">
+                                <p class="text-xs text-gray-400 mb-1 flex items-center justify-between">
+                                    Working <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                </p>
+                                <p class="text-2xl font-bold text-emerald-400" id="stat-normal">0 <span class="text-xs font-normal text-gray-500">Dev</span></p>
+                            </div>
+                            <div class="bg-gray-800/50 rounded-xl p-3 border border-gray-700 relative overflow-hidden">
+                                <p class="text-xs text-gray-400 mb-1 flex items-center justify-between">
+                                    Under Repair <svg class="w-3 h-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
+                                </p>
+                                <p class="text-2xl font-bold text-amber-500" id="stat-warning">0 <span class="text-xs font-normal text-gray-500">Dev</span></p>
+                            </div>
+                            <div class="col-span-2 bg-red-900/20 rounded-xl p-3 border border-red-900/50">
+                                <p class="text-xs text-red-400 mb-1 flex items-center justify-between">
+                                    Overdue / Critical <svg class="w-3 h-3 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                </p>
+                                <p class="text-2xl font-bold text-red-500" id="stat-overdue">0 <span class="text-xs font-normal text-gray-500">Dev</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Panel: Info / Legend -->
+                <div class="w-72">
+                    <div class="glass-panel rounded-2xl p-5 pointer-events-auto">
+                        <h3 class="text-gray-300 text-sm font-medium flex items-center mb-4">
+                            <svg class="w-4 h-4 mr-2 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Production Lines
+                        </h3>
+                        <div class="space-y-3 text-sm" id="line-legend-container">
+                            <!-- Line legends injected here -->
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-gray-700/50">
+                            <p class="text-xs text-gray-500 mb-3 leading-relaxed">
+                                <span class="text-blue-400 font-medium">Left-Click + Drag</span> to pan.<br>
+                                <span class="text-emerald-400 font-medium">Right-Click + Drag</span> to rotate 360&deg;.<br>
+                                <span class="text-blue-400 font-medium">Scroll</span> to zoom.
+                            </p>
+                            <div class="flex gap-2">
+                                <button onclick="rotateMap(-45)" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 rounded-lg transition-colors" title="Rotate Left">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
+                                </button>
+                                <button onclick="resetMapView()" class="flex-1 py-2 bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 border border-blue-500/30 rounded-lg text-xs font-medium transition-colors">
+                                    Center & Reset View
+                                </button>
+                                <button onclick="rotateMap(45)" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 rounded-lg transition-colors" title="Rotate Right">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Bottom Alert Bar (Optional/Mock) -->
+            <div class="absolute bottom-6 left-1/2 transform -translate-x-1/2 pointer-events-none z-10 hidden" id="alert-bar">
+                <div class="glass-panel border-l-4 border-red-500 rounded-lg px-6 py-3 flex items-center gap-4">
+                    <div class="led-red shrink-0"></div>
+                    <div>
+                        <p class="text-red-400 font-bold text-sm">Maintenance Alert Detected</p>
+                        <p class="text-gray-400 text-xs">Some machines are overdue for PM schedule.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== VIEW 2: MACHINES LIST ==================== -->
+        <div id="view-machines" class="view-section hidden flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-6 py-5 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">รายชื่อเครื่องจักรทั้งหมด</h3>
+                        <p class="text-sm text-slate-500 mt-1">ข้อมูลละเอียดของเครื่องจักรและการซ่อมบำรุง</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left text-sm text-slate-600 whitespace-nowrap">
+                        <thead class="text-xs text-slate-500 uppercase bg-slate-100/80 border-b border-slate-200">
+                            <tr>
+                                <th class="px-6 py-4 font-semibold">Status</th>
+                                <th class="px-6 py-4 font-semibold">ID / Name Machine</th>
+                                <th class="px-6 py-4 font-semibold">Item Description</th>
+                                <th class="px-6 py-4 font-semibold">Line / Type</th>
+                                <th class="px-6 py-4 font-semibold text-center">Freq (M)</th>
+                                <th class="px-6 py-4 font-semibold">Last PM</th>
+                                <th class="px-6 py-4 font-semibold">Next PM</th>
+                            </tr>
+                        </thead>
+                        <tbody id="machines-table-body" class="divide-y divide-slate-100">
+                            <!-- Machine rows injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== VIEW 3: MASTER PLAN ==================== -->
+        <div id="view-masterplan" class="view-section hidden flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-6 py-5 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center">
+                            <svg class="w-5 h-5 mr-2 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            แผนการบำรุงรักษา (Preventive Maintenance Plan) ประจำปี 2026
+                        </h3>
+                        <p class="text-sm text-slate-500 mt-1">ตารางแสดงรอบเดือนที่ต้องทำการเข้าบำรุงรักษาเครื่องจักร</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left text-sm text-slate-600 whitespace-nowrap border-collapse border border-slate-200">
+                        <thead class="text-xs text-slate-700 bg-slate-100">
+                            <tr>
+                                <th rowspan="2" class="px-4 py-2 border border-slate-300 font-semibold align-middle text-center">No.</th>
+                                <th rowspan="2" class="px-4 py-2 border border-slate-300 font-semibold align-middle">Name Machine</th>
+                                <th rowspan="2" class="px-4 py-2 border border-slate-300 font-semibold align-middle">Item Description</th>
+                                <th rowspan="2" class="px-4 py-2 border border-slate-300 font-semibold align-middle text-center">Freq<br>(เดือน)</th>
+                                <th colspan="12" class="px-4 py-2 border border-slate-300 font-semibold text-center bg-slate-200">แผนการตรวจสอบและบำรุงรักษา (ปี 2026)</th>
+                            </tr>
+                            <tr class="text-[11px] text-center bg-slate-50">
+                                <th class="border border-slate-300 month-cell py-1">Jan<br>ม.ค.</th>
+                                <th class="border border-slate-300 month-cell py-1">Feb<br>ก.พ.</th>
+                                <th class="border border-slate-300 month-cell py-1">Mar<br>มี.ค.</th>
+                                <th class="border border-slate-300 month-cell py-1">Apr<br>เม.ย.</th>
+                                <th class="border border-slate-300 month-cell py-1">May<br>พ.ค.</th>
+                                <th class="border border-slate-300 month-cell py-1">Jun<br>มิ.ย.</th>
+                                <th class="border border-slate-300 month-cell py-1">Jul<br>ก.ค.</th>
+                                <th class="border border-slate-300 month-cell py-1">Aug<br>ส.ค.</th>
+                                <th class="border border-slate-300 month-cell py-1">Sep<br>ก.ย.</th>
+                                <th class="border border-slate-300 month-cell py-1">Oct<br>ต.ค.</th>
+                                <th class="border border-slate-300 month-cell py-1">Nov<br>พ.ย.</th>
+                                <th class="border border-slate-300 month-cell py-1">Dec<br>ธ.ค.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="masterplan-table-body" class="divide-y divide-slate-200">
+                            <!-- Plan rows injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ==================== MODAL: MACHINE DETAILS ==================== -->
+    <div id="machine-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
+        <div id="modal-content" class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transition-all transform scale-95 opacity-0">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    รายละเอียดเครื่องจักร
+                </h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-6">
+                <!-- เพิ่มภาพเครื่องจักรใน Modal -->
+                <div class="w-full h-48 mb-5 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                    <img id="modal-image" src="" alt="Machine Image" class="w-full h-full object-cover">
+                </div>
+
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <h2 id="modal-id" class="text-2xl font-bold text-slate-800">MCH-XXX</h2>
+                            <span id="modal-type" class="px-2 py-0.5 bg-blue-50 text-blue-600 text-xs font-bold uppercase rounded-md border border-blue-100">Type</span>
+                        </div>
+                        <p id="modal-name" class="text-sm text-slate-600 font-medium leading-relaxed">Machine Name Description Here</p>
+                    </div>
+                    <div id="modal-led" class="led mt-1 shrink-0"></div>
+                </div>
+
+                <div class="mt-6 border border-slate-100 rounded-xl overflow-hidden bg-slate-50/50">
+                    <div class="grid grid-cols-2 gap-4 p-4 border-b border-slate-100">
+                        <div>
+                            <p class="text-xs text-slate-400 font-medium uppercase mb-1">ความถี่ (Frequency)</p>
+                            <p class="text-sm font-semibold text-slate-700"><span id="modal-freq">0</span> <span class="text-xs font-normal">เดือน</span></p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-400 font-medium uppercase mb-1">สถานะ (Status)</p>
+                            <span id="modal-status-badge" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">Status</span>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 gap-y-3 p-4 bg-white">
+                        <div class="flex justify-between items-center pb-3 border-b border-slate-50">
+                            <span class="text-sm text-slate-500">Last PM:</span>
+                            <span id="modal-last-pm" class="text-sm font-medium text-slate-700">-</span>
+                        </div>
+                        <div class="flex justify-between items-center pt-1">
+                            <span class="text-sm text-slate-500 font-medium">Next PM:</span>
+                            <span id="modal-next-pm" class="text-sm font-bold bg-green-50 text-green-600 px-3 py-1 rounded-lg border border-green-100">-</span>
+                        </div>
+                        <div class="flex justify-end pt-1">
+                             <span id="modal-days-left" class="text-xs font-medium text-slate-500">เหลือ X วัน</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                     <button onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors">
+                        ปิดหน้าต่าง
+                     </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwyHqf121XEdzwEF9wW3O7ERMR4C3cKTy3-64Ij1fs8dTzvde4wRlXqgI5R8nIufYSxtA/exec'; 
+        let globalMachinesData = [];
+
+        // จำลองข้อมูล (Mock Data) ปรับ "type" ให้กลายเป็น "Line 1", "Line 2", "Line 3" และเพิ่ม "image"
+        const localMachineData = [
+            { id: 'HG-06', name: 'Heat Gun_BOSCH_423000243', type: 'ไลน์ 1', freq: '12', lastPM: '', nextPM: '', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Heat+Gun' },
+            { id: 'MCH-001', name: 'Main Assembly Unit', type: 'ไลน์ 1', freq: '3', lastPM: '2026-04-20', nextPM: '2026-07-20', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Assembly+Unit' },
+            { id: 'MSC-01', name: 'Semi auto crimping machine', type: 'ไลน์ 1', freq: '6', lastPM: '2026-01-16', nextPM: '2026-07-16', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Crimping+Machine' }, 
+            
+            { id: 'MCH-004', name: 'Special Crimping Press', type: 'ไลน์ 2', freq: '6', lastPM: '2026-01-01', nextPM: '2026-07-01', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Crimping+Press' },
+            { id: 'MCH-002', name: 'Heat Gun Station A', type: 'ไลน์ 2', freq: '12', lastPM: '2026-05-15', nextPM: '2027-05-15', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Heat+Gun+A' },
+            { id: 'WG-01', name: 'COXIAL WIRE STRIPPING MACHINE', type: 'ไลน์ 2', freq: '3', lastPM: '2026-06-10', nextPM: '2026-09-10', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Wire+Stripper' },
+
+            { id: 'MCH-003', name: 'Auto Soldering Robot', type: 'ไลน์ 3', freq: '1', lastPM: '2026-07-05', nextPM: '2026-08-05', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Soldering+Robot' },
+            { id: 'AP350536-1', name: 'Side Jam Single Reel', type: 'ไลน์ 3', freq: '6', lastPM: '2026-04-01', nextPM: '2026-10-01', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Single+Reel' },
+            { id: 'SL-01', name: 'Soldering Iron Station', type: 'ไลน์ 3', freq: '1', lastPM: '2026-06-25', nextPM: '2026-07-25', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Soldering+Iron' },
+            { id: 'TEST-01', name: 'Testing Machine Extra', type: 'ไลน์ 3', freq: '6', lastPM: '2026-03-10', nextPM: '2026-09-10', image: 'https://placehold.co/400x300/e2e8f0/475569?text=Testing+Machine' }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' };
+            document.getElementById('current-date').innerText = today.toLocaleDateString('en-GB', options);
+
+            initMapControls();
+            loadData();
+            
+            document.getElementById('machine-modal').addEventListener('click', function(e) {
+                if (e.target === this) closeModal();
+            });
+        });
+
+        function switchView(viewId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('aside nav button').forEach(el => {
+                el.classList.remove('nav-active');
+                el.classList.add('nav-inactive');
+            });
+
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            document.getElementById(`nav-${viewId}`).classList.remove('nav-inactive');
+            document.getElementById(`nav-${viewId}`).classList.add('nav-active');
+
+            const titles = {
+                'dashboard': 'Overview Dashboard',
+                'machines': 'Machines Database',
+                'masterplan': 'Master Plan 2026'
+            };
+            document.getElementById('header-title').innerText = titles[viewId];
+        }
+
+        async function loadData() {
+            document.getElementById('loader').classList.remove('hidden');
+            // ลบบรรทัด document.getElementById('categorized-machines-container').innerHTML = ''; ออกไป
+            
+            try {
+                if (GAS_WEB_APP_URL.trim() !== '') {
+                    const response = await fetch(GAS_WEB_APP_URL);
+                    globalMachinesData = await response.json();
+                } else {
+                    globalMachinesData = localMachineData;
+                }
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                globalMachinesData = localMachineData; 
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+                
+                // Render view ต่างๆ
+                renderIsometricDashboard(globalMachinesData);
+                renderMachinesList(globalMachinesData);
+                renderMasterPlan(globalMachinesData);
+            }
+        }
+
+        // -------------------------------------------------------------
+        // ระบบควบคุมแผนที่ (Pan, Zoom, Rotate 360)
+        // -------------------------------------------------------------
+        let mapState = {
+            isPanning: false,
+            isRotating: false,
+            startX: 0,
+            startY: 0,
+            panX: 0,       // ค่าการเลื่อนแกน X
+            panY: 0,       // ค่าการเลื่อนแกน Y
+            scale: 0.35,   // ระดับการซูมเริ่มต้น (ปรับให้เห็นภาพรวม)
+            pitch: 60,     // มุมก้มเงยเริ่มต้น (แกน X)
+            yaw: -45       // มุมหมุนเริ่มต้น (แกน Z)
+        };
+
+        function initMapControls() {
+            const wrapper = document.getElementById('map-container');
+            if(!wrapper) return;
+            
+            // ป้องกันการคลิกขวาแล้วขึ้นเมนู (เพื่อใช้คลิกขวาหมุนแทน)
+            wrapper.addEventListener('contextmenu', e => e.preventDefault());
+
+            wrapper.addEventListener('mousedown', (e) => {
+                if (e.button === 0) {
+                    mapState.isPanning = true; // คลิกซ้าย = เลื่อน (Pan)
+                } else if (e.button === 2) {
+                    mapState.isRotating = true; // คลิกขวา = หมุน (Rotate)
+                }
+                mapState.startX = e.clientX;
+                mapState.startY = e.clientY;
+                wrapper.style.cursor = 'grabbing';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!mapState.isPanning && !mapState.isRotating) return;
+
+                const dx = e.clientX - mapState.startX;
+                const dy = e.clientY - mapState.startY;
+
+                if (mapState.isPanning) {
+                    mapState.panX += dx;
+                    mapState.panY += dy;
+                    updateMapTransform();
+                } else if (mapState.isRotating) {
+                    mapState.yaw += dx * 0.5; // ความเร็วในการหมุนซ้าย-ขวา
+                    mapState.pitch = Math.max(0, Math.min(85, mapState.pitch - dy * 0.5)); // จำกัดมุมก้มเงย
+                    updateMapRotation();
+                }
+
+                mapState.startX = e.clientX;
+                mapState.startY = e.clientY;
+            });
+
+            window.addEventListener('mouseup', () => {
+                mapState.isPanning = false;
+                mapState.isRotating = false;
+                wrapper.style.cursor = 'grab';
+            });
+
+            // เลื่อนลูกกลิ้งเมาส์เพื่อซูม
+            wrapper.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomSpeed = 0.02;
+                if (e.deltaY < 0) {
+                    mapState.scale = Math.min(1.5, mapState.scale + zoomSpeed); // Zoom In
+                } else {
+                    mapState.scale = Math.max(0.1, mapState.scale - zoomSpeed); // Zoom Out
+                }
+                updateMapTransform();
+            }, { passive: false });
+            
+            // อัปเดตค่าเริ่มต้น
+            updateMapTransform();
+            updateMapRotation();
+        }
+
+        function updateMapTransform() {
+            const panLayer = document.getElementById('pan-wrapper');
+            if (panLayer) {
+                panLayer.style.transform = `translate(${mapState.panX}px, ${mapState.panY}px) scale(${mapState.scale})`;
+            }
+        }
+
+        function updateMapRotation() {
+            const wrapper = document.querySelector('.factory-wrapper');
+            if (wrapper) {
+                wrapper.style.setProperty('--map-pitch', `${mapState.pitch}deg`);
+                wrapper.style.setProperty('--map-yaw', `${mapState.yaw}deg`);
+            }
+        }
+
+        // ฟังก์ชันสำหรับปุ่มหมุนซ้าย-ขวา ในเมนู
+        function rotateMap(angle) {
+            mapState.yaw += angle;
+            updateMapRotation();
+        }
+
+        // ฟังก์ชันสำหรับปุ่ม Center View (รีเซ็ตมุมมอง)
+        function resetMapView() {
+            mapState.panX = 0;
+            mapState.panY = 0;
+            mapState.scale = 0.35;
+            mapState.pitch = 60;
+            mapState.yaw = -45;
+            updateMapTransform();
+            updateMapRotation();
+        }
+
+        const formatDate = (dateString) => {
+            if(!dateString) return '-';
+            const date = new Date(dateString);
+            if(isNaN(date.getTime())) return '-'; 
+            return date.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+        };
+
+        const getStatusLogic = (nextPMDate) => {
+            if(!nextPMDate || isNaN(new Date(nextPMDate).getTime())) {
+                return { status: 'normal', color: 'emerald', text: 'ปกติ (Normal)', led: 'led-green', daysText: '-' };
+            }
+            
+            const target = new Date(nextPMDate);
+            const current = new Date();
+            target.setHours(0,0,0,0);
+            current.setHours(0,0,0,0);
+            
+            const daysLeft = Math.ceil((target - current) / (1000 * 60 * 60 * 24)); 
+            
+            if (daysLeft < 0) return { status: 'overdue', color: 'red', text: 'เลยกำหนด (Overdue)', led: 'led-red', daysText: `เลยมา ${Math.abs(daysLeft)} วัน` };
+            if (daysLeft <= 14) return { status: 'warning', color: 'amber', text: 'ใกล้กำหนด (Due Soon)', led: 'led-yellow', daysText: `เหลือ ${daysLeft} วัน` };
+            return { status: 'normal', color: 'emerald', text: 'ปกติ (Normal)', led: 'led-green', daysText: `เหลือ ${daysLeft} วัน` };
+        };
+
+        // -------------------------------------------------------------
+        // RENDER: ISOMETRIC 3D DASHBOARD (UPGRADED)
+        // -------------------------------------------------------------
+        function renderIsometricDashboard(machines) {
+            const floor = document.getElementById('iso-floor');
+            const legendContainer = document.getElementById('line-legend-container');
+            floor.innerHTML = '';
+            legendContainer.innerHTML = '';
+            
+            let stats = { total: 0, overdue: 0, warning: 0, normal: 0 };
+            
+            const groupedMachines = machines.reduce((acc, obj) => {
+                const key = obj.type || 'Other';
+                if (!acc[key]) { acc[key] = []; }
+                acc[key].push(obj);
+                return acc;
+            }, {});
+
+            const sortedKeys = Object.keys(groupedMachines).sort();
+            
+            const gapX = 220; 
+            const gapY = 220; 
+            const categoryGapX = 350; 
+            const maxPerCol = Math.max(4, Math.ceil(Math.sqrt(machines.length / sortedKeys.length))); 
+            
+            let totalMapWidth = 0;
+            let maxMapHeight = 0;
+
+            sortedKeys.forEach(k => {
+                const count = groupedMachines[k].length;
+                const cols = Math.ceil(count / maxPerCol);
+                const rows = Math.min(count, maxPerCol);
+                totalMapWidth += (cols * gapX) + categoryGapX;
+                if(rows * gapY > maxMapHeight) maxMapHeight = rows * gapY;
+            });
+            totalMapWidth -= categoryGapX; 
+
+            const startX = (4000 - totalMapWidth) / 2;
+            const startY = (4000 - maxMapHeight) / 2;
+
+            let currentOffsetX = startX;
+            let hasAlerts = false;
+
+            // Highly Realistic SVG Robot Arm with Gradients
+            const getRobotSvg = (colorHex, animClass) => `
+                <svg viewBox="0 0 100 120" class="w-32 h-32" style="color: ${colorHex}; filter: drop-shadow(0 15px 15px rgba(0,0,0,0.5));">
+                    <defs>
+                        <linearGradient id="metalDark" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#64748b" />
+                            <stop offset="50%" stop-color="#334155" />
+                            <stop offset="100%" stop-color="#0f172a" />
+                        </linearGradient>
+                        <linearGradient id="metalLight" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#cbd5e1" />
+                            <stop offset="50%" stop-color="#94a3b8" />
+                            <stop offset="100%" stop-color="#475569" />
+                        </linearGradient>
+                        <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="currentColor" stop-opacity="1" />
+                            <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+                        </radialGradient>
+                    </defs>
+                    
+                    <!-- Shadow on pedestal -->
+                    <ellipse cx="50" cy="115" rx="40" ry="10" fill="rgba(0,0,0,0.7)" filter="blur(3px)"/>
+                    
+                    <!-- Base -->
+                    <path d="M 20 110 C 20 118, 80 118, 80 110 L 75 95 C 75 90, 25 90, 25 95 Z" fill="url(#metalDark)" stroke="#1e293b"/>
+                    <ellipse cx="50" cy="95" rx="25" ry="7" fill="#1e293b" stroke="#475569"/>
+                    
+                    <!-- Lower Arm -->
+                    <path d="M 40 95 L 32 45 A 12 12 0 0 1 58 40 L 60 95 Z" fill="url(#metalLight)" stroke="#334155"/>
+                    <path d="M 45 95 L 40 45 L 45 45 Z" fill="#f8fafc" opacity="0.3"/> <!-- Highlight -->
+                    
+                    <!-- Joint 1 (Glowing) -->
+                    <circle cx="45" cy="45" r="14" fill="url(#metalDark)" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="45" cy="45" r="7" fill="currentColor" filter="drop-shadow(0 0 4px currentColor)"/>
+                    
+                    <!-- Upper Arm -->
+                    <path d="M 45 45 L 80 12 A 10 10 0 0 1 92 18 L 57 55 Z" fill="url(#metalLight)" stroke="#334155"/>
+                    
+                    <!-- Joint 2 -->
+                    <circle cx="86" cy="15" r="10" fill="url(#metalDark)"/>
+                    
+                    <!-- Tool / Laser Head -->
+                    <path d="M 86 15 L 100 5 L 95 0 L 80 10 Z" fill="url(#metalDark)"/>
+                    
+                    <!-- Laser / Status Emitter (เพิ่มคลาสไฟกระพริบที่นี่) -->
+                    <g class="${animClass}" style="transform-origin: 98px 3px;">
+                        <circle cx="98" cy="3" r="4" fill="#fff"/>
+                        <circle cx="98" cy="3" r="12" fill="url(#glow)"/>
+                    </g>
+                </svg>
+            `;
+
+            sortedKeys.forEach((lineName) => {
+                const typeMachines = groupedMachines[lineName];
+                
+                legendContainer.innerHTML += `
+                    <div class="flex items-center justify-between p-2 hover:bg-slate-800/50 rounded-lg cursor-default">
+                        <span class="flex items-center text-gray-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-blue-500 mr-3 shadow-[0_0_8px_#3b82f6]"></span>
+                            ${lineName}
+                        </span>
+                        <span class="text-white font-bold bg-slate-800 px-2.5 py-1 rounded-md text-xs border border-slate-600 shadow-inner">${typeMachines.length}</span>
+                    </div>
+                `;
+
+                const numColsThisCat = Math.ceil(typeMachines.length / maxPerCol);
+
+                const catLabelHtml = `
+                    <div class="iso-cat-label" style="left: ${currentOffsetX}px; top: ${startY - 150}px;">
+                        ${lineName}
+                    </div>
+                `;
+                floor.insertAdjacentHTML('beforeend', catLabelHtml);
+                
+                typeMachines.forEach((m, index) => {
+                    stats.total++;
+                    const st = getStatusLogic(m.nextPM);
+                    
+                    if(st.status === 'overdue') { stats.overdue++; hasAlerts = true; }
+                    else if(st.status === 'warning') stats.warning++;
+                    else stats.normal++;
+
+                    // Colors for rendering (กำหนดคลาสกระพริบ)
+                    let hexColor = st.status === 'normal' ? "#10b981" : st.status === 'warning' ? "#f59e0b" : "#ef4444";
+                    let rgbaBg = st.status === 'normal' ? "rgba(16, 185, 129, 0.2)" : st.status === 'warning' ? "rgba(245, 158, 11, 0.2)" : "rgba(239, 68, 68, 0.3)";
+                    let animClass = st.status === 'normal' ? "anim-normal" : st.status === 'warning' ? "anim-warning" : "anim-critical";
+
+                    const colIdx = Math.floor(index / maxPerCol);
+                    const rowIdx = index % maxPerCol;
+
+                    const posX = currentOffsetX + (colIdx * gapX);
+                    const posY = startY + (rowIdx * gapY);
+
+                    // Injecting True 3D Pedestal and Gradients
+                    const padHTML = `
+                        <div class="iso-pad" style="left: ${posX}px; top: ${posY}px; --st-color: ${hexColor}; --st-bg: ${rgbaBg};" onclick='openModal(${JSON.stringify(m).replace(/'/g, "&apos;")})'>
+                            
+                            <!-- 3D Platform Box -->
+                            <div class="platform">
+                                <div class="pl-face pl-front"></div>
+                                <div class="pl-face pl-back"></div>
+                                <div class="pl-face pl-left"></div>
+                                <div class="pl-face pl-right"></div>
+                                <div class="pl-face pl-top">
+                                    <div class="absolute inset-0 grid grid-cols-4 grid-rows-4 opacity-20">
+                                        ${Array(16).fill('<div class="border-[0.5px] border-white"></div>').join('')}
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 3D Robot (ส่งค่าคลาสกระพริบเข้าไป) -->
+                            <div class="iso-object">
+                                ${getRobotSvg(hexColor, animClass)}
+                            </div>
+                            
+                            <!-- HUD Hologram Label -->
+                            <div class="iso-label hud-panel px-4 py-2.5 flex flex-col items-center">
+                                <div class="flex items-center justify-between w-full mb-1">
+                                    <span class="text-white font-black text-sm tracking-widest mr-4">${m.id}</span>
+                                    <!-- จุดไฟ LED บนป้าย (กระพริบด้วย) -->
+                                    <div class="w-3 h-3 rounded-full shadow-[0_0_10px_currentColor] ${animClass}" style="background-color: ${hexColor}; color: ${hexColor};"></div>
+                                </div>
+                                <div class="w-full h-px bg-slate-600/50 mb-1"></div>
+                                <div class="flex justify-between w-full items-end">
+                                    <span class="text-[10px] text-slate-400 font-medium uppercase">${st.status === 'normal' ? 'OPERATIONAL' : st.status === 'warning' ? 'DUE SOON' : 'CRITICAL'}</span>
+                                </div>
+                                <!-- Laser Line connecting HUD to Robot -->
+                                <div class="absolute w-px h-10 bg-gradient-to-b from-[var(--st-color)] to-transparent -bottom-10 left-1/2 transform -translate-x-1/2 opacity-60"></div>
+                            </div>
+                        </div>
+                    `;
+                    floor.insertAdjacentHTML('beforeend', padHTML);
+                });
+
+                currentOffsetX += (numColsThisCat * gapX) + categoryGapX;
+            });
+
+            document.getElementById('stat-total').innerText = stats.total;
+            document.getElementById('stat-overdue').innerText = stats.overdue;
+            document.getElementById('stat-warning').innerText = stats.warning;
+            document.getElementById('stat-normal').innerText = stats.normal;
+
+            if(hasAlerts) {
+                document.getElementById('alert-bar').classList.remove('hidden');
+            } else {
+                document.getElementById('alert-bar').classList.add('hidden');
+            }
+        }
+
+        // --- Modal Logic ---
+        function openModal(machineData) {
+            const st = getStatusLogic(machineData.nextPM);
+            
+            // นำรูปภาพขึ้นแสดงบน Modal
+            const defaultImg = `https://placehold.co/400x300/e2e8f0/475569?text=${encodeURIComponent(machineData.id)}`;
+            const imgEl = document.getElementById('modal-image');
+            imgEl.src = machineData.image || defaultImg;
+            imgEl.onerror = () => { imgEl.src = defaultImg; };
+
+            document.getElementById('modal-id').innerText = machineData.id;
+            document.getElementById('modal-type').innerText = machineData.type;
+            document.getElementById('modal-name').innerText = machineData.name;
+            
+            const ledEl = document.getElementById('modal-led');
+            ledEl.className = `led mt-1 shrink-0 ${st.led}`;
+            
+            document.getElementById('modal-freq').innerText = machineData.freq || '-';
+            
+            const badgeEl = document.getElementById('modal-status-badge');
+            badgeEl.innerText = st.text;
+            badgeEl.className = `inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-${st.color}-100 text-${st.color}-800 border border-${st.color}-200`;
+            
+            document.getElementById('modal-last-pm').innerText = formatDate(machineData.lastPM);
+            
+            const nextPmEl = document.getElementById('modal-next-pm');
+            nextPmEl.innerText = formatDate(machineData.nextPM);
+            nextPmEl.className = `text-sm font-bold bg-${st.color}-50 text-${st.color}-600 px-3 py-1 rounded-lg border border-${st.color}-100`;
+            
+            document.getElementById('modal-days-left').innerText = st.daysText;
+            document.getElementById('modal-days-left').className = `text-xs font-medium text-${st.color}-500`;
+
+            const modal = document.getElementById('machine-modal');
+            const content = document.getElementById('modal-content');
+            
+            modal.classList.remove('hidden');
+            void modal.offsetWidth; 
+            
+            content.classList.remove('scale-95', 'opacity-0');
+            content.classList.add('scale-100', 'opacity-100');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('machine-modal');
+            const content = document.getElementById('modal-content');
+            
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200); 
+        }
+
+        function renderMachinesList(machines) {
+            const tbody = document.getElementById('machines-table-body');
+            tbody.innerHTML = '';
+
+            machines.forEach((m) => {
+                const st = getStatusLogic(m.nextPM);
+                
+                const tr = `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-${st.color}-100 text-${st.color}-800">
+                                <span class="w-1.5 h-1.5 rounded-full bg-${st.color}-500 mr-1.5"></span>
+                                ${st.text.split(' ')[0]}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 font-semibold text-slate-700">${m.id}</td>
+                        <td class="px-6 py-4 text-slate-500">${m.name}</td>
+                        <td class="px-6 py-4"><span class="px-2 py-1 bg-indigo-50 text-indigo-600 rounded-md text-xs border border-indigo-100 font-medium">${m.type}</span></td>
+                        <td class="px-6 py-4 text-center text-slate-600 font-medium">${m.freq || '-'}</td>
+                        <td class="px-6 py-4 text-slate-500 text-sm">${formatDate(m.lastPM)}</td>
+                        <td class="px-6 py-4 font-medium text-${st.color}-600">${formatDate(m.nextPM)}</td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', tr);
+            });
+        }
+
+        function renderMasterPlan(machines) {
+            const tbody = document.getElementById('masterplan-table-body');
+            tbody.innerHTML = '';
+            const TARGET_YEAR = 2026;
+
+            machines.forEach((m, index) => {
+                const freq = parseInt(m.freq);
+                const activeMonths = new Set();
+                
+                if (!isNaN(freq) && freq > 0 && m.nextPM && !isNaN(new Date(m.nextPM).getTime())) {
+                    let refDate = new Date(m.nextPM);
+                    let refMonth = refDate.getMonth(); 
+                    let refYear = refDate.getFullYear();
+
+                    for(let month = 0; month < 12; month++) {
+                        let diffMonths = (month - refMonth) + ((TARGET_YEAR - refYear) * 12);
+                        if (diffMonths % freq === 0) {
+                            activeMonths.add(month);
+                        }
+                    }
+                }
+
+                let monthsHtml = '';
+                for(let i = 0; i < 12; i++) {
+                    const isScheduled = activeMonths.has(i);
+                    monthsHtml += `<td class="border border-slate-200 ${isScheduled ? 'pm-scheduled' : ''}"></td>`;
+                }
+
+                const tr = `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-2 border border-slate-200 text-center text-slate-500 text-xs">${index + 1}</td>
+                        <td class="px-4 py-2 border border-slate-200 font-medium text-slate-700 text-xs">${m.id}</td>
+                        <td class="px-4 py-2 border border-slate-200 text-slate-600 text-xs truncate max-w-[200px]" title="${m.name}">${m.name}</td>
+                        <td class="px-4 py-2 border border-slate-200 text-center font-medium text-slate-600 text-xs">${m.freq || '-'}</td>
+                        ${monthsHtml}
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', tr);
+            });
+        }
+    </script>
+</body>
+</html>
