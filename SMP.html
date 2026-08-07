@@ -399,16 +399,14 @@
         // =========================================================================
         
         // 1. ใส่ URL ของ Web App (Google Apps Script) ที่คุณเพิ่ง Deploy มาใหม่
-        const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKjRpTWHr0YHMJ1Sqo3mPLuGjFZMwogGauyAi0N0EQ8uB9gyOGgpVTJe2yTSLz0m2O/exec';
+        const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbywxM1xc28G7ZeYbtHa_l2X3AIKz0MXe_VAtZxcLGJeCpOEYDHdNaEh-LV8P4gEaBY/exec';
 
         // 2. ตั้งค่าลิงก์ LINE ร้านค้า (ใช้เปิดแชท)
-        // หากใช้ LINE ส่วนตัว ให้ใช้ -> 'https://line.me/ti/p/~p-mon_alone'
-        // หากเปลี่ยนเป็น LINE OA แล้ว ให้ใช้ -> 'https://line.me/R/ti/p/@ไอดีของคุณ'
         const LINE_CHAT_URL = 'https://line.me/ti/p/~p-mon_alone'; 
 
-        // ฟังก์ชันเปิดแชทไลน์ส่วนกลาง
+        // ฟังก์ชันเปิดแชทไลน์ส่วนกลาง (แก้ให้เด้งเข้าแอปทันที ไม่เปิดแท็บใหม่ให้รก)
         function openLineChat() {
-            window.open(LINE_CHAT_URL, '_blank');
+            window.location.href = LINE_CHAT_URL;
         }
 
         // App State
@@ -704,53 +702,59 @@
         function toggleMobileFilterModal() { document.getElementById('mobileFilterModal').classList.toggle('hidden'); }
 
         // =========================================================================
-        // Checkout สั่งซื้อผ่าน Google Apps Script (ทริกเกอร์ LINE Messaging API)
+        // Checkout สั่งซื้อแบบเรียบง่าย (แก้ปัญหาติดหน้า Log in)
+        // ระบบจะสรุปยอด -> คัดลอกข้อความ -> เปิดแชท LINE ให้ลูกค้ากดวาง (Paste)
         // =========================================================================
-        async function checkoutViaLine() {
+        function checkoutViaLine() {
             if (cart.length === 0) {
                 showToast('กรุณาเลือกสินค้าใส่ตะกร้าก่อนสั่งซื้อ', 'error');
                 return;
             }
 
-            const checkoutBtn = document.querySelector('#cartModal button[onclick="checkoutViaLine()"]');
-            const originalBtnHtml = checkoutBtn.innerHTML;
-            checkoutBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-lg"></i> กำลังส่งรายการสั่งซื้อ...';
-            checkoutBtn.disabled = true;
-            
+            // 1. สร้างข้อความสรุปออเดอร์
+            let orderText = "📦 สั่งซื้อสินค้าจากหน้าเว็บ\n";
+            orderText += "------------------------\n";
+            cart.forEach((item, index) => {
+                orderText += `${index + 1}. ${item.title}\n`;
+                orderText += `   (พาร์ท: ${item.partNumber}) x ${item.qty} ชิ้น\n`;
+            });
+            orderText += "------------------------\n";
             const total = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+            orderText += `💰 ยอดรวมสินค้า: ฿${total.toLocaleString()}\n`;
+            orderText += "รบกวนเช็คสต๊อกให้หน่อยครับ";
+
+            // 2. คัดลอกข้อความอัตโนมัติ
+            const tempTextArea = document.createElement("textarea");
+            tempTextArea.value = orderText;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
             
-            const payload = {
-                action: "checkout",
-                cart: cart,
-                total: total
-            };
-
             try {
-                // ยิงออเดอร์เข้าไปที่ Google Apps Script
-                await fetch(GOOGLE_APPS_SCRIPT_URL, {
-                    method: 'POST',
-                    body: JSON.stringify(payload)
-                });
-
-                showToast('ส่งรายการให้ช่างแล้ว กรุณาทักแชทเพื่อยืนยัน', 'success');
+                // คำสั่งคัดลอกข้อความ
+                document.execCommand('copy');
                 
-                // รอแปปนึงแล้วเด้งไปหน้าแชท LINE ร้านค้าอัตโนมัติ
-                setTimeout(() => {
-                    openLineChat(); 
-                    checkoutBtn.innerHTML = originalBtnHtml;
-                    checkoutBtn.disabled = false;
-                }, 1500);
-
-            } catch (error) {
-                console.error("Error submitting order:", error);
-                showToast('เกิดข้อผิดพลาดในการส่งข้อมูล แต่คุณยังสามารถทักแชทสั่งซื้อได้', 'error');
+                // เปลี่ยนข้อความบนปุ่มเพื่อบอกลูกค้า
+                const checkoutBtn = document.querySelector('#cartModal button[onclick="checkoutViaLine()"]');
+                const originalBtnHtml = checkoutBtn.innerHTML;
+                checkoutBtn.innerHTML = '<i class="fa-solid fa-check-circle text-lg"></i> คัดลอกแล้ว! กำลังเปิดแชท...';
                 
+                showToast('คัดลอกรายการแล้ว! กรุณากด "วาง" (Paste) ในแชทไลน์', 'success');
+                
+                // 3. เปิดหน้า LINE ทันที (ดีเลย์นิดหน่อยให้ลูกค้าอ่านแจ้งเตือนทัน)
                 setTimeout(() => {
                     openLineChat();
+                    
+                    // คืนค่าปุ่มเดิมเผื่อลูกค้ากดย้อนกลับมา
                     checkoutBtn.innerHTML = originalBtnHtml;
-                    checkoutBtn.disabled = false;
-                }, 2000);
+                }, 1200);
+
+            } catch (err) {
+                console.error('Copy failed', err);
+                showToast('เกิดข้อผิดพลาด กรุณาทักแชทสั่งซื้อโดยตรง', 'error');
+                setTimeout(() => openLineChat(), 1500);
             }
+            
+            document.body.removeChild(tempTextArea);
         }
 
         function showToast(message, type = 'success') {
