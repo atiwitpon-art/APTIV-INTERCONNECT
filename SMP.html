@@ -398,18 +398,13 @@
         // การตั้งค่าระบบ (Configuration)
         // =========================================================================
         
-        // 1. ใส่ URL ของ Web App (Google Apps Script) ที่คุณเพิ่ง Deploy มาใหม่
         const GOOGLE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbywxM1xc28G7ZeYbtHa_l2X3AIKz0MXe_VAtZxcLGJeCpOEYDHdNaEh-LV8P4gEaBY/exec';
-
-        // 2. ตั้งค่าลิงก์ LINE ร้านค้า (ใช้เปิดแชท)
         const LINE_CHAT_URL = 'https://line.me/ti/p/~p-mon_alone'; 
 
-        // ฟังก์ชันเปิดแชทไลน์ส่วนกลาง (แก้ให้เด้งเข้าแอปทันที ไม่เปิดแท็บใหม่ให้รก)
         function openLineChat() {
             window.location.href = LINE_CHAT_URL;
         }
 
-        // App State
         let productsData = [];
         let currentCategory = 'all';
         let searchQuery = '';
@@ -417,7 +412,6 @@
         let selectedConditions = [];
         let cart = [];
 
-        // ฟังก์ชันแปลงลิงก์ Google Drive ให้แสดงผลรูปภาพได้
         function getDirectImageUrl(url) {
             if (!url) return 'https://placehold.co/600x400/eeeeee/999999?text=No+Image';
             let cleanUrl = url.trim();
@@ -471,7 +465,10 @@
                     originalPrice: parseFloat(row.originalPrice) || 0, condition: row.condition,
                     badge: row.badge, image: row.image, 
                     compatibleModels: row.compatibleModels ? row.compatibleModels.split(',').map(m => m.trim()) : [],
-                    details: row.details, warranty: row.warranty, techSpecs: techSpecsObj
+                    details: row.details, warranty: row.warranty, techSpecs: techSpecsObj,
+                    
+                    // เพิ่มการดึงค่าจากคอลัมน์ status
+                    status: row.status || row.Status || ''
                 };
             });
         }
@@ -521,12 +518,28 @@
             grid.innerHTML = products.map(p => {
                 const imagesArr = p.image ? p.image.split(',') : [];
                 const firstImage = imagesArr.length > 0 ? getDirectImageUrl(imagesArr[0]) : '';
+                
+                // ตรวจสอบว่าสินค้าขายแล้วหรือไม่
+                const isSoldOut = p.status && (p.status.includes('ขายแล้ว') || p.status.includes('หมด') || p.status.toLowerCase().includes('sold'));
+
                 return `
-                <div class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden hover:shadow-lg transition-all duration-200 flex flex-col group">
+                <div class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden hover:shadow-lg transition-all duration-200 flex flex-col group ${isSoldOut ? 'opacity-80' : ''}">
+                    
+                    <!-- ส่วนรูปภาพ -->
                     <div class="relative aspect-video bg-slate-100 overflow-hidden cursor-pointer" onclick="openProductModal('${p.id}')">
-                        <img src="${firstImage}" alt="${p.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.src='https://placehold.co/600x400/eeeeee/999999?text=No+Image'">
+                        <img src="${firstImage}" alt="${p.title}" class="w-full h-full object-cover ${isSoldOut ? 'grayscale-[50%]' : 'group-hover:scale-105 transition-transform duration-300'}" onerror="this.src='https://placehold.co/600x400/eeeeee/999999?text=No+Image'">
                         <span class="absolute top-2 left-2 bg-slate-900/80 text-white text-[10px] font-semibold px-2 py-0.5 rounded-md backdrop-blur">${p.brand}</span>
+                        
+                        <!-- ป้ายทับรูปกรณีขายแล้ว -->
+                        ${isSoldOut ? `
+                        <div class="absolute inset-0 bg-black/40 flex items-center justify-center backdrop-blur-[1px] z-10">
+                            <span class="bg-rose-600 text-white font-extrabold px-4 py-2 rounded-xl border-[3px] border-white/30 shadow-2xl transform -rotate-12 text-base sm:text-lg tracking-widest">
+                                ขายแล้ว
+                            </span>
+                        </div>
+                        ` : ''}
                     </div>
+
                     <div class="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-2">
                         <div>
                             <div class="text-[10px] text-brand-600 font-bold tracking-wide uppercase mb-1 flex items-center gap-1">
@@ -539,9 +552,17 @@
                                 <div class="text-slate-400 text-[10px] line-through">฿${p.originalPrice.toLocaleString()}</div>
                                 <div class="text-brand-600 font-extrabold text-sm sm:text-base">฿${p.price.toLocaleString()}</div>
                             </div>
-                            <button onclick="addToCart('${p.id}')" class="bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-600 p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-cart-plus"></i> <span class="hidden sm:inline">ใส่ตะกร้า</span>
-                            </button>
+                            
+                            <!-- ปุ่มหยิบใส่ตะกร้า (เปลี่ยนสถานะถ้าขายแล้ว) -->
+                            ${isSoldOut ? `
+                                <button disabled class="bg-slate-100 text-slate-400 p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-not-allowed">
+                                    <i class="fa-solid fa-ban"></i> <span class="hidden sm:inline">หมด</span>
+                                </button>
+                            ` : `
+                                <button onclick="addToCart('${p.id}')" class="bg-brand-50 hover:bg-brand-600 hover:text-white text-brand-600 p-2 sm:px-3 sm:py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-cart-plus"></i> <span class="hidden sm:inline">ใส่ตะกร้า</span>
+                                </button>
+                            `}
                         </div>
                     </div>
                 </div>
@@ -557,6 +578,9 @@
             const imagesArr = p.image ? p.image.split(',') : [];
             const directImageUrls = imagesArr.map(img => getDirectImageUrl(img));
             const mainImg = directImageUrls.length > 0 ? directImageUrls[0] : 'https://placehold.co/600x400/eeeeee/999999?text=No+Image';
+            
+            // ตรวจสอบว่าสินค้าขายแล้วหรือไม่
+            const isSoldOut = p.status && (p.status.includes('ขายแล้ว') || p.status.includes('หมด') || p.status.toLowerCase().includes('sold'));
 
             let galleryHtml = '';
             if (directImageUrls.length > 1) {
@@ -571,8 +595,17 @@
             content.innerHTML = `
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div>
-                        <div class="aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 shadow-inner">
-                            <img id="modalMainImg" src="${mainImg}" class="w-full h-full object-contain">
+                        <div class="relative aspect-video bg-slate-100 rounded-xl overflow-hidden border border-slate-200 shadow-inner">
+                            <img id="modalMainImg" src="${mainImg}" class="w-full h-full object-contain ${isSoldOut ? 'grayscale-[50%]' : ''}">
+                            
+                            <!-- ป้ายทับรูปกรณีขายแล้ว (ใน Modal) -->
+                            ${isSoldOut ? `
+                            <div class="absolute inset-0 bg-black/40 flex items-center justify-center backdrop-blur-[1px] z-10">
+                                <span class="bg-rose-600 text-white font-extrabold px-6 py-3 rounded-2xl border-[3px] border-white/30 shadow-2xl transform -rotate-12 text-2xl tracking-widest">
+                                    ขายแล้ว
+                                </span>
+                            </div>
+                            ` : ''}
                         </div>
                         ${galleryHtml}
                     </div>
@@ -594,9 +627,16 @@
                             </div>
                         </div>
                         <div class="pt-3 flex items-center gap-2">
-                            <button onclick="addToCart('${p.id}'); closeProductModal();" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow-md">
-                                <i class="fa-solid fa-cart-shopping"></i> เพิ่มลงตะกร้า
-                            </button>
+                            <!-- ปุ่มหยิบใส่ตะกร้า (เปลี่ยนสถานะถ้าขายแล้ว) -->
+                            ${isSoldOut ? `
+                                <button disabled class="flex-1 bg-slate-200 text-slate-500 font-bold py-2.5 rounded-xl text-xs cursor-not-allowed border border-slate-300">
+                                    <i class="fa-solid fa-ban"></i> สินค้านี้ขายแล้ว
+                                </button>
+                            ` : `
+                                <button onclick="addToCart('${p.id}'); closeProductModal();" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow-md">
+                                    <i class="fa-solid fa-cart-shopping"></i> เพิ่มลงตะกร้า
+                                </button>
+                            `}
                         </div>
                     </div>
                 </div>
@@ -701,17 +741,12 @@
         function toggleCartModal() { document.getElementById('cartModal').classList.toggle('hidden'); }
         function toggleMobileFilterModal() { document.getElementById('mobileFilterModal').classList.toggle('hidden'); }
 
-        // =========================================================================
-        // Checkout สั่งซื้อแบบเรียบง่าย (แก้ปัญหาติดหน้า Log in)
-        // ระบบจะสรุปยอด -> คัดลอกข้อความ -> เปิดแชท LINE ให้ลูกค้ากดวาง (Paste)
-        // =========================================================================
         function checkoutViaLine() {
             if (cart.length === 0) {
                 showToast('กรุณาเลือกสินค้าใส่ตะกร้าก่อนสั่งซื้อ', 'error');
                 return;
             }
 
-            // 1. สร้างข้อความสรุปออเดอร์
             let orderText = "📦 สั่งซื้อสินค้าจากหน้าเว็บ\n";
             orderText += "------------------------\n";
             cart.forEach((item, index) => {
@@ -723,28 +758,21 @@
             orderText += `💰 ยอดรวมสินค้า: ฿${total.toLocaleString()}\n`;
             orderText += "รบกวนเช็คสต๊อกให้หน่อยครับ";
 
-            // 2. คัดลอกข้อความอัตโนมัติ
             const tempTextArea = document.createElement("textarea");
             tempTextArea.value = orderText;
             document.body.appendChild(tempTextArea);
             tempTextArea.select();
             
             try {
-                // คำสั่งคัดลอกข้อความ
                 document.execCommand('copy');
-                
-                // เปลี่ยนข้อความบนปุ่มเพื่อบอกลูกค้า
                 const checkoutBtn = document.querySelector('#cartModal button[onclick="checkoutViaLine()"]');
                 const originalBtnHtml = checkoutBtn.innerHTML;
                 checkoutBtn.innerHTML = '<i class="fa-solid fa-check-circle text-lg"></i> คัดลอกแล้ว! กำลังเปิดแชท...';
                 
                 showToast('คัดลอกรายการแล้ว! กรุณากด "วาง" (Paste) ในแชทไลน์', 'success');
                 
-                // 3. เปิดหน้า LINE ทันที (ดีเลย์นิดหน่อยให้ลูกค้าอ่านแจ้งเตือนทัน)
                 setTimeout(() => {
                     openLineChat();
-                    
-                    // คืนค่าปุ่มเดิมเผื่อลูกค้ากดย้อนกลับมา
                     checkoutBtn.innerHTML = originalBtnHtml;
                 }, 1200);
 
