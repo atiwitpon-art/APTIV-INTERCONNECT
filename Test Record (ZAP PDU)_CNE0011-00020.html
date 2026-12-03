@@ -215,17 +215,13 @@
                 </div>
             </div>
 
-            <!-- ปุ่มควบคุมการทำงาน -->
+            <!-- ปุ่มควบคุมการทำงาน (นำปุ่มกรอกตัวอย่างออกแล้ว) -->
             <div class="flex flex-wrap items-center gap-2">
                 <!-- สวิตช์คำนวณ Pass/Fail อัตโนมัติ -->
                 <label class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200/80 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none transition">
                     <input type="checkbox" id="autoEvalToggle" checked class="w-4 h-4 accent-purple-700 rounded cursor-pointer">
                     <span>ประเมิน Pass/Fail อัตโนมัติ</span>
                 </label>
-
-                <button type="button" onclick="fillSampleData()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition shadow-sm">
-                    กรอกตัวอย่าง
-                </button>
 
                 <button type="button" onclick="openClearModal()" class="px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-medium transition shadow-sm">
                     ล้างข้อมูล
@@ -323,7 +319,15 @@
                         PDU Serial Number
                     </td>
                     <td style="padding: 3px 6px;">
-                        <input type="text" id="pduSerial" data-save="pduSerial" class="doc-input text-center font-semibold" placeholder="กรอก PDU Serial Number...">
+                        <!-- กรอกตัวอักษรภาษาอังกฤษ ตัวเลข และขีด (-) ได้ (ไม่อนุญาตภาษาไทย) -->
+                        <input
+                            type="text"
+                            id="pduSerial"
+                            data-save="pduSerial"
+                            class="doc-input text-center font-semibold"
+                            placeholder="กรอก PDU Serial Number..."
+                            autocomplete="off"
+                        >
                     </td>
                 </tr>
             </table>
@@ -378,7 +382,7 @@
                     </tr>
                 </thead>
                 <tbody id="voltageTableBody">
-                    <!-- แถวข้อมูลทั้ง 17 แถวจะถูกสร้างด้วย JavaScript เพื่อให้จัดการ Auto-Eval ได้แม่นยำ -->
+                    <!-- แถวข้อมูลทั้ง 17 แถวจะถูกสร้างด้วย JavaScript -->
                 </tbody>
             </table>
 
@@ -512,6 +516,24 @@
         let toastTimer = null;
 
         // =========================================================================
+        // ฟังก์ชันกรองค่าให้รับเฉพาะตัวอักษรภาษาอังกฤษ/ตัวเลข (ห้ามภาษาไทย) และค่าแรงดันตัวเลข
+        // =========================================================================
+        function sanitizeSerialNumber(value) {
+            // อนุญาตเฉพาะตัวอักษรภาษาอังกฤษ (A-Z, a-z), ตัวเลข (0-9) และเครื่องหมายขีด (-)
+            return value.replace(/[^A-Za-z0-9\-]/g, '');
+        }
+
+        function sanitizeDecimalNumber(value) {
+            // อนุญาตเฉพาะตัวเลข (0-9) และจุดทศนิยม (.) ไม่เกิน 1 จุด
+            let cleaned = value.replace(/[^0-9.]/g, '');
+            const parts = cleaned.split('.');
+            if (parts.length > 2) {
+                cleaned = parts[0] + '.' + parts.slice(1).join('');
+            }
+            return cleaned;
+        }
+
+        // =========================================================================
         // 2. สร้างตาราง Voltage Testing และผูก Event
         // =========================================================================
         function renderVoltageTable() {
@@ -561,11 +583,16 @@
                 tbody.appendChild(tr);
             });
 
-            // ผูก Event เมื่อกรอกค่า Actual Voltage
+            // ผูก Event เมื่อกรอกค่า Actual Voltage (รับเฉพาะตัวเลขและทศนิยม)
             document.querySelectorAll('.voltage-input').forEach((input) => {
                 input.addEventListener('input', (e) => {
+                    const cleanedVal = sanitizeDecimalNumber(e.target.value);
+                    if (e.target.value !== cleanedVal) {
+                        e.target.value = cleanedVal;
+                    }
+
                     const rowId = e.target.dataset.rowId;
-                    const valStr = e.target.value.trim();
+                    const valStr = cleanedVal.trim();
                     const autoEval = document.getElementById('autoEvalToggle').checked;
 
                     if (valStr !== '') {
@@ -575,9 +602,9 @@
                     if (autoEval) {
                         const passBox = document.getElementById(`pass_${rowId}`);
                         const failBox = document.getElementById(`fail_${rowId}`);
-                        const num = parseFloat(valStr.replace(/[^0-9.\-]/g, ''));
+                        const num = parseFloat(valStr);
 
-                        if (valStr === '' || isNaN(num)) {
+                        if (valStr === '' || valStr === '.' || isNaN(num)) {
                             passBox.checked = false;
                             failBox.checked = false;
                         } else {
@@ -648,7 +675,6 @@
                 const target = e.target;
                 if (!target || !target.classList.contains('doc-input')) return;
 
-                // รองรับปุ่ม Enter (ไปช่องถัดไป) และ Shift+Enter (ย้อนกลับช่องก่อนหน้า)
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     const allInputs = Array.from(docSheet.querySelectorAll('input.doc-input:not([disabled])'));
@@ -668,7 +694,6 @@
                     return;
                 }
 
-                // รองรับปุ่มลูกศรขึ้น/ลง สำหรับช่อง Actual Voltage (เหมือนใช้งานใน Excel)
                 if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && target.classList.contains('voltage-input')) {
                     e.preventDefault();
                     const voltageInputs = Array.from(docSheet.querySelectorAll('input.voltage-input'));
@@ -739,15 +764,21 @@
                 if (!raw) return;
                 const data = JSON.parse(raw);
 
-                if (data.pduSerial !== undefined) document.getElementById('pduSerial').value = data.pduSerial;
-                if (data.schematicAttached !== undefined) document.getElementById('schematicAttached').checked = data.schematicAttached;
-                if (data.autoEval !== undefined) document.getElementById('autoEvalToggle').checked = data.autoEval;
+                if (data.pduSerial !== undefined) {
+                    document.getElementById('pduSerial').value = sanitizeSerialNumber(String(data.pduSerial));
+                }
+                if (data.schematicAttached !== undefined) {
+                    document.getElementById('schematicAttached').checked = data.schematicAttached;
+                }
+                if (data.autoEval !== undefined) {
+                    document.getElementById('autoEvalToggle').checked = data.autoEval;
+                }
 
                 if (data.voltages) {
                     VOLTAGE_ROWS.forEach((row) => {
                         const savedRow = data.voltages[row.id];
                         if (savedRow) {
-                            document.getElementById(`val_${row.id}`).value = savedRow.val || '';
+                            document.getElementById(`val_${row.id}`).value = sanitizeDecimalNumber(String(savedRow.val || ''));
                             document.getElementById(`pass_${row.id}`).checked = !!savedRow.pass;
                             document.getElementById(`fail_${row.id}`).checked = !!savedRow.fail;
                             updateRowVisualStatus(row.id);
@@ -782,10 +813,13 @@
                 missingItems.push(label);
             };
 
-            // 1. ตรวจสอบ PDU Serial Number
+            // 1. ตรวจสอบ PDU Serial Number (ต้องมีข้อมูล และห้ามมีภาษาไทย)
             const pduSerial = document.getElementById('pduSerial');
-            if (!pduSerial.value.trim()) {
+            const serialVal = pduSerial.value.trim();
+            if (!serialVal) {
                 markMissing(pduSerial.closest('td'), pduSerial, 'PDU Serial Number');
+            } else if (!/^[A-Za-z0-9\-]+$/.test(serialVal)) {
+                markMissing(pduSerial.closest('td'), pduSerial, 'PDU Serial Number — กรุณากรอกเฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข หรือเครื่องหมายขีด (-)');
             }
 
             // 2. ตรวจสอบ Continuity Testing (Schematic Attached)
@@ -794,7 +828,7 @@
                 markMissing(schematic.closest('td'), schematic, 'Continuity Testing: Schematic Attached');
             }
 
-            // 3. ตรวจสอบตาราง Voltage Testing ทั้ง 17 แถว (Actual Voltage และ Pass/Fail)
+            // 3. ตรวจสอบตาราง Voltage Testing ทั้ง 17 แถว (Actual Voltage ต้องเป็นตัวเลข และติ๊ก Pass/Fail)
             let currentConnector = '';
             VOLTAGE_ROWS.forEach((row) => {
                 if (row.connector) currentConnector = row.connector;
@@ -802,10 +836,14 @@
                 const passBox = document.getElementById(`pass_${row.id}`);
                 const failBox = document.getElementById(`fail_${row.id}`);
                 const rowLabel = `Voltage Testing ${currentConnector} (Pin ${row.pin1}–${row.pin2})`;
+                const valStr = valInput.value.trim();
 
-                if (!valInput.value.trim()) {
+                if (!valStr) {
                     markMissing(valInput.closest('td'), valInput, `${rowLabel} — ยังไม่กรอก Actual Voltage`);
+                } else if (!/^\d+(\.\d+)?$/.test(valStr)) {
+                    markMissing(valInput.closest('td'), valInput, `${rowLabel} — กรุณากรอกค่า Actual Voltage เป็นตัวเลขที่ถูกต้อง`);
                 }
+
                 if (!passBox.checked && !failBox.checked) {
                     markMissing(passBox.closest('td'), passBox, `${rowLabel} — ยังไม่ติ๊กผล Pass/Fail`);
                 }
@@ -848,42 +886,20 @@
                 return;
             }
 
-            // ตั้งชื่อไฟล์ PDF อัตโนมัติตาม Document No. และ PDU Serial Number
             const serial = document.getElementById('pduSerial').value.trim();
             const originalTitle = document.title;
             document.title = serial ? `E0260-00012_TestRecord_${serial}` : 'E0260-00012_TestRecord';
 
             window.print();
 
-            // คืนชื่อ Title เดิมหลังเปิดหน้าต่างพิมพ์
             setTimeout(() => {
                 document.title = originalTitle;
             }, 1000);
         }
 
         // =========================================================================
-        // 6. กรอกข้อมูลตัวอย่าง & ล้างข้อมูลทั้งหมด
+        // 6. ล้างข้อมูลทั้งหมด
         // =========================================================================
-        function fillSampleData() {
-            document.getElementById('pduSerial').value = 'PDU-AX-2026-0048';
-            document.getElementById('schematicAttached').checked = true;
-
-            VOLTAGE_ROWS.forEach((row) => {
-                const sampleVal = row.id === 'ps1_v'
-                    ? (23.8 + Math.random() * 0.5).toFixed(2)
-                    : (205 + Math.random() * 6).toFixed(1);
-
-                document.getElementById(`val_${row.id}`).value = sampleVal;
-                document.getElementById(`pass_${row.id}`).checked = true;
-                document.getElementById(`fail_${row.id}`).checked = false;
-                updateRowVisualStatus(row.id);
-            });
-
-            clearValidationErrors();
-            updateSummaryAndSave();
-            showToast('กรอกข้อมูลตัวอย่างเรียบร้อยแล้ว');
-        }
-
         function openClearModal() {
             const modal = document.getElementById('clearModal');
             modal.classList.remove('hidden');
@@ -938,16 +954,26 @@
             setupKeyboardNavigation();
             loadFromLocalStorage();
 
-            // ผูกการบันทึกอัตโนมัติกับช่องกรอกข้อมูลทั่วไป และล้างกรอบแดงเมื่อกรอกครบ
-            document.querySelectorAll('[data-save]').forEach((el) => {
-                const handleUpdate = () => {
-                    if ((el.type === 'checkbox' && el.checked) || (el.type !== 'checkbox' && el.value.trim() !== '')) {
-                        el.closest('td')?.classList.remove('field-missing-error');
-                    }
-                    saveToLocalStorage();
-                };
-                el.addEventListener('input', handleUpdate);
-                el.addEventListener('change', handleUpdate);
+            // บังคับให้ PDU Serial Number รับเฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข และขีด (-) ห้ามภาษาไทย
+            const pduSerialInput = document.getElementById('pduSerial');
+            pduSerialInput.addEventListener('input', (e) => {
+                const cleanedSerial = sanitizeSerialNumber(e.target.value);
+                if (e.target.value !== cleanedSerial) {
+                    e.target.value = cleanedSerial;
+                }
+                if (cleanedSerial !== '') {
+                    e.target.closest('td')?.classList.remove('field-missing-error');
+                }
+                saveToLocalStorage();
+            });
+
+            // ผูกการบันทึกอัตโนมัติกับ Checkbox และล้างกรอบแดงเมื่อติ๊กเลือก
+            const schematicCheckbox = document.getElementById('schematicAttached');
+            schematicCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    e.target.closest('td')?.classList.remove('field-missing-error');
+                }
+                saveToLocalStorage();
             });
 
             document.getElementById('autoEvalToggle').addEventListener('change', saveToLocalStorage);
